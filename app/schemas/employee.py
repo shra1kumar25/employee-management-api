@@ -11,3 +11,9 @@ class EmployeeResponse(BaseModel):
     department_id: int
 
     model_config = ConfigDict(from_attributes=True)
+
+class EmployeeCreate(BaseModel):
+    employee_name: str
+    email: EmailStr
+    salary: Decimal
+    department_id: int
