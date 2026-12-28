@@ -11,12 +11,13 @@ from app.schemas import EmployeeCreate, EmployeeResponse
 router = APIRouter(prefix="/employees", tags=["Employees"])
 
 
-# Get all employees with optional filters
+# Get employees with optional filters and name search
 @router.get("/", response_model=list[EmployeeResponse])
 def get_employees(
     department_id: int | None = Query(default=None, gt=0),
     min_salary: Decimal | None = Query(default=None, ge=0),
     max_salary: Decimal | None = Query(default=None, ge=0),
+    search: str | None = Query(default=None, min_length=1),
     db: Session = Depends(get_db)
 ):
     if min_salary is not None and max_salary is not None:
@@ -36,6 +37,9 @@ def get_employees(
 
     if max_salary is not None:
         query = query.filter(Employee.salary <= max_salary)
+
+    if search is not None:
+        query = query.filter(Employee.employee_name.ilike(f"%{search}%"))
 
     return query.all()
 
