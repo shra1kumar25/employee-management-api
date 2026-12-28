@@ -1,4 +1,5 @@
 from fastapi import FastAPI
+from app.routers.departments import router as department_router
 
 from app.routers.employees import router as employee_router
 
@@ -10,6 +11,7 @@ app = FastAPI(
 
 app.include_router(employee_router)
 
+app.include_router(department_router)
 
 @app.get("/")
 def home():
