@@ -1,3 +1,4 @@
+
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -10,14 +11,20 @@ from app.schemas import EmployeeCreate, EmployeeResponse
 router = APIRouter(prefix="/employees", tags=["Employees"])
 
 
+# Get employees with filtering, search, sorting and pagination
 @router.get("/", response_model=list[EmployeeResponse])
 def get_employees(
     department_id: int | None = Query(default=None, gt=0),
     min_salary: Decimal | None = Query(default=None, ge=0),
     max_salary: Decimal | None = Query(default=None, ge=0),
     search: str | None = Query(default=None, min_length=1),
-    sort_by: str = Query(default="employee_id", pattern="^(employee_id|employee_name|salary)$"),
+    sort_by: str = Query(
+        default="employee_id",
+        pattern="^(employee_id|employee_name|salary)$"
+    ),
     order: str = Query(default="asc", pattern="^(asc|desc)$"),
+    skip: int = Query(default=0, ge=0),
+    limit: int = Query(default=10, gt=0, le=100),
     db: Session = Depends(get_db)
 ):
     if min_salary is not None and max_salary is not None:
@@ -39,7 +46,9 @@ def get_employees(
         query = query.filter(Employee.salary <= max_salary)
 
     if search is not None:
-        query = query.filter(Employee.employee_name.ilike(f"%{search}%"))
+        query = query.filter(
+            Employee.employee_name.ilike(f"%{search}%")
+        )
 
     sort_column = getattr(Employee, sort_by)
 
@@ -48,9 +57,12 @@ def get_employees(
     else:
         query = query.order_by(sort_column.asc())
 
+    query = query.offset(skip).limit(limit)
+
     return query.all()
 
 
+# Get employee by ID
 @router.get("/{employee_id}", response_model=EmployeeResponse)
 def get_employee(employee_id: int, db: Session = Depends(get_db)):
     employee = db.query(Employee).filter(
@@ -63,6 +75,7 @@ def get_employee(employee_id: int, db: Session = Depends(get_db)):
     return employee
 
 
+# Create employee
 @router.post("/", response_model=EmployeeResponse, status_code=201)
 def create_employee(employee: EmployeeCreate, db: Session = Depends(get_db)):
     new_employee = Employee(**employee.model_dump())
@@ -74,6 +87,7 @@ def create_employee(employee: EmployeeCreate, db: Session = Depends(get_db)):
     return new_employee
 
 
+# Update employee
 @router.put("/{employee_id}", response_model=EmployeeResponse)
 def update_employee(
     employee_id: int,
@@ -96,6 +110,7 @@ def update_employee(
     return employee
 
 
+# Delete employee
 @router.delete("/{employee_id}")
 def delete_employee(employee_id: int, db: Session = Depends(get_db)):
     employee = db.query(Employee).filter(
