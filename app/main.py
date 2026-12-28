@@ -16,3 +16,7 @@ app.include_router(department_router)
 @app.get("/")
 def home():
     return {"message": "Employee Management API is running"}
+
+from app.routers.reports import router as reports_router
+
+app.include_router(reports_router)
