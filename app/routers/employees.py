@@ -1,5 +1,5 @@
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
@@ -9,10 +9,18 @@ from app.schemas import EmployeeCreate, EmployeeResponse
 router = APIRouter(prefix="/employees", tags=["Employees"])
 
 
-# Get all employees
+# Get all employees with optional department filtering
 @router.get("/", response_model=list[EmployeeResponse])
-def get_employees(db: Session = Depends(get_db)):
-    return db.query(Employee).all()
+def get_employees(
+    department_id: int | None = Query(default=None, gt=0),
+    db: Session = Depends(get_db)
+):
+    query = db.query(Employee)
+
+    if department_id is not None:
+        query = query.filter(Employee.department_id == department_id)
+
+    return query.all()
 
 
 # Get employee by ID
@@ -68,6 +76,8 @@ def update_employee(
 
     return employee
 
+
+# Delete employee
 @router.delete("/{employee_id}")
 def delete_employee(employee_id: int, db: Session = Depends(get_db)):
     employee = db.query(Employee).filter(
