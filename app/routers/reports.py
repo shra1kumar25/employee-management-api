@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.database.connection import get_db
 from app.models import Employee, Department
-from sqlalchemy import text
+from sqlalchemy import text, func
 
 router = APIRouter(prefix="/reports", tags=["Reports"])
 
@@ -110,4 +110,56 @@ def get_employee_departments_full_join(
             "salary": employee.salary if employee else None
         }
         for department, employee in results
+    ]
+@router.get("/department-aggregates")
+def get_department_aggregates(db: Session = Depends(get_db)):
+    results = db.query(
+        Department.department_name,
+        func.count(Employee.employee_id).label("total_employees"),
+        func.avg(Employee.salary).label("average_salary"),
+        func.max(Employee.salary).label("maximum_salary"),
+        func.min(Employee.salary).label("minimum_salary")
+    ).join(
+        Employee,
+        Department.department_id == Employee.department_id
+    ).group_by(
+        Department.department_id,
+        Department.department_name
+    ).all()
+
+    return [
+        {
+            "department_name": department_name,
+            "total_employees": total_employees,
+            "average_salary": average_salary,
+            "maximum_salary": maximum_salary,
+            "minimum_salary": minimum_salary
+        }
+        for department_name, total_employees, average_salary,
+        maximum_salary, minimum_salary in results
+    ]
+
+@router.get("/departments-with-multiple-employees")
+def get_departments_with_multiple_employees(
+    db: Session = Depends(get_db)
+):
+    results = db.query(
+        Department.department_name,
+        func.count(Employee.employee_id).label("total_employees")
+    ).join(
+        Employee,
+        Department.department_id == Employee.department_id
+    ).group_by(
+        Department.department_id,
+        Department.department_name
+    ).having(
+        func.count(Employee.employee_id) > 1
+    ).all()
+
+    return [
+        {
+            "department_name": department_name,
+            "total_employees": total_employees
+        }
+        for department_name, total_employees in results
     ]
